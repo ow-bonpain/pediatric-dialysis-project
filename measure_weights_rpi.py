@@ -1,35 +1,43 @@
 import serial
 import threading
-import sys
+import time
 
-# Initialize Serial: /dev/serial0 is the primary UART on the Raspberry Pi
-# 9600 matches your Arduino setup
-ser = serial.Serial('/dev/serial0', 9600, timeout=1)
+# Use the absolute hardware path to be safe
+ser = serial.Serial('/dev/ttyAMA0', 9600, timeout=1)
 
 def read_from_openscale():
-    """Background function to constantly read data from OpenScale"""
     while True:
-        if ser.in_waiting > 0:
-            # Read the byte, decode to string, and print
-            data = ser.read(ser.in_waiting).decode('utf-8', errors='ignore')
-            print(data, end='', flush=True)
+        try:
+            if ser.in_waiting > 0:
+                data = ser.read(ser.in_waiting).decode('utf-8', errors='ignore')
+                # Using sys.stdout.write is cleaner for threads
+                print(data, end='', flush=True)
+        except Exception as e:
+            print(f"Read error: {e}")
+            break
 
-# Start the reading thread so it runs in the background
+# 1. Flush buffers to clear "junk" data
+ser.reset_input_buffer()
+ser.reset_output_buffer()
+
+# 2. Start reading thread
 read_thread = threading.Thread(target=read_from_openscale, daemon=True)
 read_thread.start()
 
-print("--- OpenScale Bridge Active (Raspberry Pi) ---")
-print("Type 'x' and press Enter to open menu.")
+print("\n--- OpenScale Bridge Active ---")
+time.sleep(1) # Give the thread a second to start
+
+# 3. Force exit the menu if it's stuck there
+print("Attempting to exit menu...")
+ser.write(b'x\n') 
 
 try:
     while True:
-        # Get input from the keyboard
-        user_input = input()
-        
-        # Send the input to OpenScale
-        # We add \n because the OpenScale expects a newline to process commands
-        ser.write((user_input + '\n').encode('utf-8'))
-
+        # On Pi, input() can be messy with threads printing. 
+        # Just hit Enter if you don't see weight data.
+        user_input = input("") 
+        if user_input:
+            ser.write((user_input + '\n').encode('utf-8'))
 except KeyboardInterrupt:
-    print("\nClosing connection...")
+    print("\nClosing...")
     ser.close()
