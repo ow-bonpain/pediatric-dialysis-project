@@ -3,7 +3,9 @@ import threading
 import time
 
 # Use the absolute hardware path to be safe
-ser = serial.Serial('/dev/ttyAMA0', 9600, timeout=1)
+open_scale = serial.Serial('/dev/ttyAMA0', 9600, timeout=1)
+
+"""
 
 def read_from_openscale():
     while True:
@@ -16,28 +18,28 @@ def read_from_openscale():
             print(f"Read error: {e}")
             break
 
-# 1. Flush buffers to clear "junk" data
-ser.reset_input_buffer()
-ser.reset_output_buffer()
 
 # 2. Start reading thread
 read_thread = threading.Thread(target=read_from_openscale, daemon=True)
 read_thread.start()
+"""
+
+# 1. Flush buffers to clear "junk" data
+open_scale.reset_input_buffer()
+open_scale.reset_output_buffer()
 
 print("\n--- OpenScale Bridge Active ---")
 time.sleep(1) # Give the thread a second to start
 
-# 3. Force exit the menu if it's stuck there
-print("Attempting to exit menu...")
-ser.write(b'x\n') 
-
 try:
     while True:
-        # On Pi, input() can be messy with threads printing. 
-        # Just hit Enter if you don't see weight data.
+        # read from open scale, print data
+        data = open_scale.read(open_scale.in_waiting).decode('utf-8', errors='ignore')
+        print(data, end='', flush=True)
+        # read
         user_input = input("") 
         if user_input:
-            ser.write((user_input + '\n').encode('utf-8'))
+            open_scale.write((user_input + '\n').encode('utf-8'))
 except KeyboardInterrupt:
     print("\nClosing...")
-    ser.close()
+    open_scale.close()
